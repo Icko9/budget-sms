@@ -81,7 +81,8 @@ def test_dedupe_key_depends_on_owner_and_ignores_whitespace():
     (CYRILLIC, "cyrillic_notice"),
     (OTP_IN_TEMPLATE, "sensitive"),
     (FULL_CARD, "sensitive"),
-])
+], ids=["empty", "blank", "otp", "marketing", "cyrillic_notice", "code_in_template",
+        "full_card_number"])
 def test_everything_else_is_ignored(text, reason):
     assert parse(text) == Ignored(reason)
 
