@@ -38,6 +38,8 @@ PRs welcome.
 
 ## Quick start with Docker Compose
 
+Three ways to run it: Docker Compose on any machine, the Proxmox script, or the Helm chart. All three bring Actual Budget along.
+
 ```bash
 cp .env.example .env
 # put two long random tokens in .env: openssl rand -hex 32
@@ -75,21 +77,56 @@ Your phone has to be able to reach the service, so it needs an HTTPS address on 
 
 Any automation app that can react to an incoming SMS and send an HTTP request works (Tasker, MacroDroid and similar). Same rules: filter on the bank's sender and a phrase only payment texts have, POST `{"text": "<sms body>"}` with the bearer token.
 
+## Proxmox (LXC container or VM)
+
+One script installs Docker, the app and Actual Budget on a fresh Debian or Ubuntu container or VM, makes random tokens and starts everything.
+
+1. Create a Debian 12 container (1 core, 1 GB RAM, 8 GB disk is plenty) or a VM.
+2. For an LXC container, turn on nesting and keyctl so Docker can run inside it. On the Proxmox host:
+
+```bash
+pct set <CTID> --features nesting=1,keyctl=1
+pct reboot <CTID>
+```
+
+3. Inside the container or VM, as root:
+
+```bash
+apt-get update && apt-get install -y curl
+curl -fsSL https://raw.githubusercontent.com/Icko9/budget-sms/main/deploy/proxmox/install.sh -o install.sh
+less install.sh   # read it first
+bash install.sh
+```
+
+It prints the addresses when it's done. Then set up Actual and put its password in `/opt/budget-sms/.env` as the script tells you. Run it again any time to update. Your `.env` and data stay.
+
+To reach it from your phone outside the house, put it behind Tailscale or a reverse proxy with HTTPS.
+
 ## Kubernetes (Helm)
 
-Build and push the image to your registry, then:
+The chart runs both the SMS app and Actual Budget. Already have Actual? Set `actualServer.enabled=false` and `actual.url` to it.
+
+The image is published to `ghcr.io/icko9/budget-sms` for amd64 and arm64. Then:
 
 ```bash
 kubectl create namespace budget
 kubectl -n budget create secret generic budget-sms \
   --from-literal=INGEST_TOKENS='{"me":"'"$(openssl rand -hex 32)"'"}' \
-  --from-literal=READ_TOKEN="$(openssl rand -hex 32)" \
-  --from-literal=ACTUAL_PASSWORD='<your Actual password>'
+  --from-literal=READ_TOKEN="$(openssl rand -hex 32)"
 
-helm install budget-sms ./chart/budget-sms -n budget \
-  --set image.repository=<registry>/budget-sms \
-  --set actual.url=http://<actual service>:5006
+helm install budget-sms ./chart/budget-sms -n budget
 ```
+
+1. Open Actual (`kubectl -n budget port-forward svc/budget-sms-actual 5006`, or turn on `actualServer.ingress`), set a password, make a budget "My Budget" with an account "Checking".
+2. Add the password to the secret and restart the app:
+
+```bash
+kubectl -n budget patch secret budget-sms \
+  -p '{"stringData":{"ACTUAL_PASSWORD":"<your Actual password>"}}'
+kubectl -n budget rollout restart deploy/budget-sms
+```
+
+3. Give the phone a way in: turn on `ingress` for the SMS app (HTTPS), or use Tailscale.
 
 Use Sealed Secrets or External Secrets instead of a plain Secret if the setup lives in git. Rules, accounts and LLM categories are all in `values.yaml`. One replica only, because SQLite has one writer.
 

@@ -1,6 +1,7 @@
 image:
-  # Build and push it yourself: docker build -t <registry>/budget-sms:0.1.0 .
-  repository: ghcr.io/your-user/budget-sms
+  # Published by .github/workflows/image.yml (amd64 and arm64).
+  # Or build your own: docker build -t <registry>/budget-sms:0.1.0 .
+  repository: ghcr.io/icko9/budget-sms
   tag: "0.1.0"
   pullPolicy: IfNotPresent
 
@@ -36,14 +37,43 @@ ingress:
     secretName: budget-sms-tls
 
 actual:
-  # In cluster address of your Actual server
-  url: http://actual-server:5006
+  # Address of your Actual server. Leave empty to use the one this chart
+  # runs (actualServer below).
+  url: ""
   file: My Budget
   # Whose payments go to which Actual account
   accounts:
     me: Checking
   # People whose payments go to their own budget file instead of `file`
   files: {}
+
+# Actual Budget server, run by this chart. Turn it off if you already have
+# one, and set actual.url instead.
+actualServer:
+  enabled: true
+  image:
+    repository: actualbudget/actual-server
+    # Keep in step with actualpy in requirements.txt (0.22.4 works with 26.6.0)
+    tag: "26.6.0"
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 2Gi
+    storageClassName: ""
+  # You need this to open the budget in a browser (or kubectl port-forward).
+  ingress:
+    enabled: false
+    className: ""
+    host: actual.example.com
+    annotations: {}
+    tls:
+      enabled: false
+      secretName: actual-tls
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
 
 llm:
   model: claude-haiku-5-5

@@ -46,7 +46,13 @@ spec:
             - name: HOME_CURRENCY
               value: {{ .Values.homeCurrency | quote }}
             - name: ACTUAL_URL
+              {{- if .Values.actual.url }}
               value: {{ .Values.actual.url | quote }}
+              {{- else if .Values.actualServer.enabled }}
+              value: {{ printf "http://%s-actual:5006" .Release.Name | quote }}
+              {{- else }}
+              {{- fail "set actual.url, or turn on actualServer.enabled" }}
+              {{- end }}
             - name: ACTUAL_FILE
               value: {{ .Values.actual.file | quote }}
             - name: ACTUAL_ACCOUNTS
