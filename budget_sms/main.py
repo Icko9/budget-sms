@@ -34,6 +34,7 @@ from .store import Store
 
 log = logging.getLogger("budget_sms")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logging.getLogger("httpx").setLevel(logging.WARNING)  # actualpy logs every request
 
 
 def load_tokens() -> dict[str, str]:

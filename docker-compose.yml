@@ -5,6 +5,9 @@
 services:
   actual:
     image: actualbudget/actual-server:26.6.0
+    environment:
+      # Actual listens on IPv6 by default and quits on hosts without it
+      ACTUAL_HOSTNAME: 0.0.0.0
     ports:
       - "5006:5006"
     volumes:

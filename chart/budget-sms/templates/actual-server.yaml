@@ -57,6 +57,10 @@ spec:
         - name: actual-server
           image: "{{ .Values.actualServer.image.repository }}:{{ .Values.actualServer.image.tag }}"
           imagePullPolicy: {{ .Values.actualServer.image.pullPolicy }}
+          env:
+            # Actual listens on IPv6 by default and quits on nodes without it
+            - name: ACTUAL_HOSTNAME
+              value: "0.0.0.0"
           ports:
             - name: http
               containerPort: 5006

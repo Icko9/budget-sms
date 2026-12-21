@@ -62,7 +62,8 @@ fi
 echo "==> Starting"
 docker compose up -d --build
 
-IP=$(hostname -I | awk '{print $1}')
+IP=$(hostname -I 2>/dev/null | awk '{print $1}') || true
+IP=${IP:-localhost}
 echo
 echo "Done."
 echo "Actual Budget:  http://$IP:5006"
