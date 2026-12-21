@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: budget-sms
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: 1          # SQLite, one writer
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: budget-sms
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: budget-sms
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: budget-sms
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: DB_PATH
+              value: /data/budget.db
+            - name: CATEGORIES_PATH
+              value: /config/categories.json
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: BUDGET_TZ
+              value: {{ .Values.timezone | quote }}
+            - name: HOME_CURRENCY
+              value: {{ .Values.homeCurrency | quote }}
+            - name: ACTUAL_URL
+              value: {{ .Values.actual.url | quote }}
+            - name: ACTUAL_FILE
+              value: {{ .Values.actual.file | quote }}
+            - name: ACTUAL_ACCOUNTS
+              value: {{ .Values.actual.accounts | toJson | quote }}
+            - name: ACTUAL_FILES
+              value: {{ .Values.actual.files | default dict | toJson | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.llm.model | quote }}
+            - name: LLM_COUNTRY
+              value: {{ .Values.llm.country | quote }}
+            - name: LLM_CATEGORIES
+              value: {{ .Values.llm.categories | toJson | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: categories
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-data
+        - name: categories
+          configMap:
+            name: {{ .Release.Name }}-categories
+        - name: tmp
+          emptyDir: {}

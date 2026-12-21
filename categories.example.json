@@ -1,0 +1,9 @@
+{
+  "rules": [
+    {"pattern": "VERO|RAMSTORE|TINEX|KAM MARKET|STOKOMAK|ZITO", "category": "Groceries"},
+    {"pattern": "MAKPETROL|LUKOIL|OKTA|SHELL|OMV", "category": "Fuel"},
+    {"pattern": "WOLT|KORPA|GLOVO", "category": "Food delivery"},
+    {"pattern": "SPOTIFY|NETFLIX|YOUTUBE|APPLE\\.COM", "category": "Subscriptions"},
+    {"pattern": "APTEKA|PHARM", "category": "Health"}
+  ]
+}

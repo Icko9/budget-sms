@@ -1,0 +1,33 @@
+# Quick start without Kubernetes: Actual Budget plus budget-sms.
+#   cp .env.example .env   (fill in the tokens)
+#   docker compose up -d --build
+# Actual on http://localhost:5006, budget-sms on http://localhost:8080
+services:
+  actual:
+    image: actualbudget/actual-server:26.6.0
+    ports:
+      - "5006:5006"
+    volumes:
+      - actual-data:/data
+    restart: unless-stopped
+
+  budget-sms:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      ACTUAL_URL: http://actual:5006
+      DB_PATH: /data/budget.db
+      CATEGORIES_PATH: /config/categories.json
+    volumes:
+      - sms-data:/data
+      # Your own rules. Start from the example and edit.
+      - ./categories.example.json:/config/categories.json:ro
+    depends_on:
+      - actual
+    restart: unless-stopped
+
+volumes:
+  actual-data:
+  sms-data:

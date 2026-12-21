@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-categories
+  labels:
+    app.kubernetes.io/name: budget-sms
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  categories.json: |
+    {{- dict "rules" .Values.categories | toPrettyJson | nindent 4 }}

@@ -1,0 +1,80 @@
+image:
+  # Build and push it yourself: docker build -t <registry>/budget-sms:0.1.0 .
+  repository: ghcr.io/your-user/budget-sms
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+# A Secret you create yourself (kubectl, Sealed Secrets, External Secrets...).
+# Keys:
+#   INGEST_TOKENS           {"me": "<long random token>"}   required
+#   READ_TOKEN              <long random token>              required
+#   ACTUAL_PASSWORD         Actual server password           optional, push is off without it
+#   ANTHROPIC_API_KEY       for LLM categories               optional
+#   INGEST_TOKEN_<NAME>     one more phone                   optional
+#   ACTUAL_ENCRYPTION_PASSWORD(_<NAME>)                      optional
+existingSecret: budget-sms
+
+timezone: Europe/Skopje
+homeCurrency: MKD
+logLevel: INFO
+
+persistence:
+  size: 1Gi
+  storageClassName: ""   # empty = cluster default
+
+service:
+  port: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  host: budget-sms.example.com
+  annotations: {}
+  #   cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    enabled: false
+    secretName: budget-sms-tls
+
+actual:
+  # In cluster address of your Actual server
+  url: http://actual-server:5006
+  file: My Budget
+  # Whose payments go to which Actual account
+  accounts:
+    me: Checking
+  # People whose payments go to their own budget file instead of `file`
+  files: {}
+
+llm:
+  model: claude-haiku-5-5
+  country: North Macedonia
+  # The LLM only answers with one of these. They should exist in Actual.
+  categories:
+    - Groceries
+    - Fuel
+    - Food delivery
+    - Restaurants
+    - Subscriptions
+    - Health
+    - Shopping
+    - Travel
+    - Misc
+
+# Merchant regex -> category, first match wins. The rest is Uncategorized
+# (or goes to the LLM when it's on).
+categories:
+  - pattern: "VERO|RAMSTORE|TINEX|KAM MARKET|STOKOMAK|ZITO"
+    category: Groceries
+  - pattern: "MAKPETROL|LUKOIL|OKTA|SHELL|OMV"
+    category: Fuel
+  - pattern: "WOLT|KORPA|GLOVO"
+    category: Food delivery
+  - pattern: "SPOTIFY|NETFLIX|YOUTUBE|APPLE\\.COM"
+    category: Subscriptions
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 96Mi
+  limits:
+    memory: 384Mi   # actualpy loads the whole budget file into memory
